@@ -1,5 +1,7 @@
 # Date & Time Format Preview
 
+**🔗 Live tool: https://florio-app.github.io/date-format-tool/**
+
 A single-file, zero-dependency tool for previewing how dates and times render across locales using the browser's [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) engine.
 
 Built for designers and developers to compare formats side by side and to compose new ones without writing code.
