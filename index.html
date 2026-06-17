@@ -45,7 +45,9 @@
         margin-top: 14px;
       }
       .controls label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-      .controls input[type="datetime-local"] {
+      .controls input[type="datetime-local"],
+      .controls input[type="text"],
+      .controls select {
         background: var(--panel-2);
         border: 1px solid var(--border);
         color: var(--text);
@@ -54,6 +56,28 @@
         font-family: var(--mono);
         font-size: 13px;
       }
+      .controls select { cursor: pointer; }
+      .control-sep {
+        width: 1px;
+        align-self: stretch;
+        background: var(--border);
+        margin: 0 2px;
+      }
+      .loc-remove {
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--muted);
+        border-radius: 4px;
+        width: 16px;
+        height: 16px;
+        line-height: 1;
+        font-size: 12px;
+        padding: 0;
+        margin-left: 6px;
+        cursor: pointer;
+        vertical-align: middle;
+      }
+      .loc-remove:hover { color: var(--text); border-color: var(--accent); }
       .controls button {
         background: var(--accent-soft);
         border: 1px solid var(--border);
@@ -221,6 +245,12 @@
         <input type="datetime-local" id="sample-date" />
         <button id="reset-btn" type="button">Reset to default</button>
         <button id="now-btn" type="button">Use now</button>
+        <span class="control-sep" aria-hidden="true"></span>
+        <label for="add-locale">Add locale</label>
+        <select id="add-locale"></select>
+        <input type="text" id="custom-locale" placeholder="or type e.g. ja-JP" size="14" />
+        <button id="add-locale-btn" type="button">Add</button>
+        <button id="reset-locales-btn" type="button">Reset locales</button>
       </div>
     </header>
 
@@ -269,17 +299,84 @@
     </footer>
 
     <script>
-      // ---- Locales to preview ----
-      const LOCALES = [
-        { code: "en-GB", label: "English (UK)", isDefault: true },
-        { code: "en-IE", label: "English (Ireland)" },
-        { code: "en-US", label: "English (US)" },
-        { code: "de-DE", label: "German (Germany)" },
-        { code: "de-AT", label: "German (Austria)" },
-        { code: "de-BE", label: "German (Belgium)" },
-        { code: "de-CH", label: "German (Switzerland)" },
-        { code: "cs-CZ", label: "Czech (Czechia)" },
+      // ---- Locales ----
+      // Base list of selectable locales (from the shared common-translations library).
+      const COMMON_TRANSLATION_LOCALES = [
+        "ar-SA", "bg-BG", "ca-ES", "cs-CZ", "da-DK", "de", "de-AT", "de-BE", "de-CH", "de-DE",
+        "el-GR", "en-GB", "en-IE", "en-US", "es-ES", "es-US", "et-EE", "fi-FI", "fr", "fr-BE",
+        "fr-CH", "fr-FR", "hr-HR", "hu-HU", "it", "it-CH", "it-IT", "nb-NO", "nl", "nl-BE",
+        "nl-NL", "pl-PL", "pt-PT", "ro-RO", "sk-SK", "sl-SI", "sv-SE", "tr-TR",
       ];
+
+      // Locales shown by default in the preview.
+      const DEFAULT_LOCALE_CODES = ["en-GB", "en-IE", "en-US", "de-DE", "de-AT", "de-BE", "de-CH", "cs-CZ"];
+      const DEFAULT_BADGE_CODE = "en-GB";
+
+      // Build a friendly "German (Austria)" label from a BCP-47 code, computed at runtime.
+      function localeLabel(code) {
+        try {
+          const [lang, region] = code.split("-");
+          const langName = new Intl.DisplayNames(["en"], { type: "language" }).of(lang) || lang;
+          const regionName = region
+            ? new Intl.DisplayNames(["en"], { type: "region" }).of(region)
+            : "";
+          return regionName ? `${langName} (${regionName})` : langName;
+        } catch (e) {
+          return code;
+        }
+      }
+
+      function isValidLocale(code) {
+        try {
+          new Intl.DateTimeFormat(code);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function makeLocale(code) {
+        return { code, label: localeLabel(code), isDefault: code === DEFAULT_BADGE_CODE };
+      }
+
+      // Mutable — designers can add/remove locales at runtime.
+      let LOCALES = DEFAULT_LOCALE_CODES.map(makeLocale);
+
+      // Populate the "Add locale" dropdown with common-translations locales not already shown.
+      function refreshAddLocaleOptions() {
+        const sel = document.getElementById("add-locale");
+        const shown = new Set(LOCALES.map((l) => l.code));
+        const available = COMMON_TRANSLATION_LOCALES.filter((c) => !shown.has(c));
+        sel.innerHTML =
+          `<option value="">Choose…</option>` +
+          available.map((c) => `<option value="${c}">${c} — ${localeLabel(c)}</option>`).join("");
+      }
+
+      function addLocale(code) {
+        code = (code || "").trim();
+        if (!code) return;
+        if (LOCALES.some((l) => l.code === code)) return;
+        if (!isValidLocale(code)) {
+          window.alert(`"${code}" is not a recognised locale.`);
+          return;
+        }
+        LOCALES.push(makeLocale(code));
+        refreshAddLocaleOptions();
+        render();
+      }
+
+      function removeLocale(code) {
+        if (LOCALES.length <= 1) return; // always keep at least one column
+        LOCALES = LOCALES.filter((l) => l.code !== code);
+        refreshAddLocaleOptions();
+        render();
+      }
+
+      function resetLocales() {
+        LOCALES = DEFAULT_LOCALE_CODES.map(makeLocale);
+        refreshAddLocaleOptions();
+        render();
+      }
 
       // ---- Common formats, grouped. options = Intl.DateTimeFormat options. ----
       const GROUPS = [
@@ -412,6 +509,10 @@
           }
         }
         if (input.value) params.set("date", input.value);
+        const codes = LOCALES.map((l) => l.code);
+        if (codes.join(",") !== DEFAULT_LOCALE_CODES.join(",")) {
+          params.set("locales", codes.join(","));
+        }
         return params;
       }
 
@@ -430,6 +531,11 @@
       function applyStateFromUrl() {
         if (!location.hash) return;
         const params = new URLSearchParams(location.hash.slice(1));
+        const locales = params.get("locales");
+        if (locales) {
+          const codes = locales.split(",").map((c) => c.trim()).filter((c) => c && isValidLocale(c));
+          if (codes.length) LOCALES = codes.map(makeLocale);
+        }
         for (const field of BUILDER_FIELDS) {
           const el = document.getElementById(`bf-${field.key}`);
           if (!el) continue;
@@ -485,9 +591,9 @@
           } catch (e) {
             sample = "⚠ invalid combination";
           }
-          return `<tr><td class="locale-head" style="white-space:nowrap">${loc.code}${
-            loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : ""
-          }<small>${loc.label}</small></td><td class="sample">${sample}</td></tr>`;
+          const badge = loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : "";
+          const remove = `<button class="loc-remove" data-code="${loc.code}" title="Remove ${loc.code}">×</button>`;
+          return `<tr><td class="locale-head" style="white-space:nowrap">${loc.code}${badge}${remove}<small>${loc.label}</small></td><td class="sample">${sample}</td></tr>`;
         }).join("");
         updateUrlHash();
       }
@@ -502,7 +608,9 @@
           html += "<table><thead><tr>";
           html += `<th class="col-format">Format</th>`;
           for (const loc of LOCALES) {
-            html += `<th class="locale-head">${loc.code}${loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : ""}<small>${loc.label}</small></th>`;
+            const badge = loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : "";
+            const remove = `<button class="loc-remove" data-code="${loc.code}" title="Remove ${loc.code}">×</button>`;
+            html += `<th class="locale-head">${loc.code}${badge}${remove}<small>${loc.label}</small></th>`;
           }
           html += "</tr></thead><tbody>";
 
@@ -572,7 +680,35 @@
         render();
       });
 
+      // Add locale from the common-translations dropdown.
+      document.getElementById("add-locale").addEventListener("change", (e) => {
+        if (e.target.value) {
+          addLocale(e.target.value);
+          e.target.value = "";
+        }
+      });
+      // Add a custom locale typed by the user.
+      const customLocaleInput = document.getElementById("custom-locale");
+      document.getElementById("add-locale-btn").addEventListener("click", () => {
+        addLocale(customLocaleInput.value);
+        customLocaleInput.value = "";
+      });
+      customLocaleInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          addLocale(customLocaleInput.value);
+          customLocaleInput.value = "";
+        }
+      });
+      document.getElementById("reset-locales-btn").addEventListener("click", resetLocales);
+
+      // Remove a locale column (delegated — headers/rows are re-rendered each time).
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest && e.target.closest(".loc-remove");
+        if (btn) removeLocale(btn.dataset.code);
+      });
+
       applyStateFromUrl();
+      refreshAddLocaleOptions();
       render();
     </script>
   </body>

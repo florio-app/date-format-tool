@@ -8,7 +8,8 @@ Built for designers and developers to compare formats side by side and to compos
 
 ## Features
 
-- **Format gallery** — a curated set of common date, time, and date+time formats, each rendered live for every supported locale.
+- **Format gallery** — a curated set of common date, time, and date+time formats, each rendered live for every selected locale.
+- **Locale management** — start from the default set, add any locale from the shared `common-translations` list (or type a custom BCP-47 code like `ja-JP`), and remove columns with the `×` button. The chosen locale set is preserved in shareable links.
 - **Format constructor** — pick `Intl.DateTimeFormat` options from dropdowns (`weekday`, `year`, `month`, `day`, `hour`, `minute`, `second`, `dayPeriod`, `timeZoneName`, `hour12`) and get:
   - a live preview across all locales,
   - a copyable options object ready to paste into code, and
@@ -45,7 +46,8 @@ https://florio-app.github.io/date-format-tool/
 
 Everything is driven by plain data arrays near the top of the `<script>` block in [`index.html`](index.html):
 
-- `LOCALES` — the locales shown as columns.
+- `COMMON_TRANSLATION_LOCALES` — the base list offered in the "Add locale" dropdown (mirrors the shared `common-translations` library).
+- `DEFAULT_LOCALE_CODES` — the locales shown as columns on first load.
 - `GROUPS` — the format gallery (name + `Intl` options).
 - `BUILDER_FIELDS` — the options exposed in the constructor.
 - `DATEFNS_PATTERNS` — the date-fns reference table.
