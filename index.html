@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Date &amp; Time Format Preview</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #181b22;
+        --panel-2: #1f2530;
+        --border: #2a3140;
+        --text: #e6e9ef;
+        --muted: #9aa4b5;
+        --accent: #6ea8fe;
+        --accent-soft: #2a3a5c;
+        --code: #ffd479;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      header {
+        padding: 20px 28px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+      header h1 { margin: 0 0 4px; font-size: 18px; }
+      header p { margin: 0; color: var(--muted); font-size: 13px; }
+      .controls {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .controls label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+      .controls input[type="datetime-local"] {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .controls button {
+        background: var(--accent-soft);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 12px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .controls button:hover { border-color: var(--accent); }
+      main { padding: 24px 28px 80px; }
+      .group-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+        margin: 28px 0 10px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 8px;
+      }
+      th, td {
+        text-align: left;
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      thead th {
+        background: var(--panel-2);
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      tbody tr:last-child td { border-bottom: none; }
+      tbody tr:hover { background: rgba(110, 168, 254, 0.05); }
+      .fmt-name { font-weight: 600; white-space: nowrap; }
+      .fmt-src { color: var(--muted); font-size: 11px; font-family: var(--mono); margin-top: 3px; }
+      .fmt-opts { color: var(--code); font-size: 11px; font-family: var(--mono); margin-top: 4px; max-width: 320px; white-space: normal; }
+      .sample { font-family: var(--mono); font-size: 13.5px; white-space: nowrap; }
+      .col-format { width: 360px; }
+      .locale-head small { display: block; color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px; margin-top: 2px; }
+      .default-badge {
+        display: inline-block;
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 9px;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 0 0;
+        max-width: 900px;
+      }
+      .note code { color: var(--code); font-family: var(--mono); }
+      footer { padding: 0 28px 40px; color: var(--muted); font-size: 12px; }
+
+      /* ---- Format constructor ---- */
+      #builder {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px 20px;
+        margin-bottom: 8px;
+      }
+      #builder .group-title { margin-top: 0; }
+      .builder-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px 16px;
+        margin: 14px 0 18px;
+      }
+      .builder-field { display: flex; flex-direction: column; gap: 5px; }
+      .builder-field label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+      .builder-field select {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-family: var(--mono);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .builder-field select:hover { border-color: var(--accent); }
+      .builder-output {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .builder-code {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .builder-code-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-2);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+      .builder-code-head button {
+        background: var(--accent-soft);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 3px 10px;
+        cursor: pointer;
+        font-size: 11px;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      .builder-code-head button:hover { border-color: var(--accent); }
+      #builder-options {
+        margin: 0;
+        padding: 12px;
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--code);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      #builder-preview-table { margin-bottom: 0; }
+      #builder-preview .sample { color: var(--text); }
+      @media (max-width: 760px) {
+        .builder-output { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Date &amp; Time Format Preview</h1>
+      <p>
+        Common date/time formats rendered live for every locale.
+        Samples are produced with the browser's <code>Intl.DateTimeFormat</code> engine.
+      </p>
+      <div class="controls">
+        <label for="sample-date">Sample moment</label>
+        <input type="datetime-local" id="sample-date" />
+        <button id="reset-btn" type="button">Reset to default</button>
+        <button id="now-btn" type="button">Use now</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="builder">
+        <div class="group-title">Format constructor — build your own</div>
+        <p class="note">
+          Pick options below to compose an <code>Intl.DateTimeFormat</code> options object. The preview and the
+          copyable snippet update live. Leave a field on <em>— none —</em> to omit it.
+        </p>
+        <div class="builder-grid" id="builder-grid"></div>
+        <div class="builder-output">
+          <div class="builder-code">
+            <div class="builder-code-head">
+              <span>Options object</span>
+              <button id="copy-btn" type="button">Copy</button>
+            </div>
+            <pre id="builder-options"></pre>
+          </div>
+          <table id="builder-preview-table">
+            <thead>
+              <tr>
+                <th class="locale-head">Locale</th>
+                <th>Sample</th>
+              </tr>
+            </thead>
+            <tbody id="builder-preview"></tbody>
+          </table>
+        </div>
+      </section>
+      <div id="content"></div>
+    </main>
+
+    <footer>
+      <p class="note">
+        Samples are rendered with <code>Date.prototype.toLocaleDateString / toLocaleTimeString</code>
+        (i.e. <code>Intl.DateTimeFormat</code>). Output may vary slightly by OS / browser ICU version.
+      </p>
+      <p class="note">
+        The bottom table lists common <code>date-fns</code> token patterns (e.g. <code>"d MMM yyyy"</code>, <code>"HH:mm"</code>)
+        for reference. These are token-based and locale-aware, and are not rendered live here.
+      </p>
+    </footer>
+
+    <script>
+      // ---- Locales to preview ----
+      const LOCALES = [
+        { code: "en-GB", label: "English (UK)", isDefault: true },
+        { code: "en-IE", label: "English (Ireland)" },
+        { code: "en-US", label: "English (US)" },
+        { code: "de-DE", label: "German (Germany)" },
+        { code: "de-AT", label: "German (Austria)" },
+        { code: "de-BE", label: "German (Belgium)" },
+        { code: "de-CH", label: "German (Switzerland)" },
+        { code: "cs-CZ", label: "Czech (Czechia)" },
+      ];
+
+      // ---- Common formats, grouped. options = Intl.DateTimeFormat options. ----
+      const GROUPS = [
+        {
+          title: "Date formats",
+          formats: [
+            {
+              name: "Medium date",
+              src: "toLocaleDateString",
+              options: { year: "numeric", month: "short", day: "numeric" },
+            },
+            {
+              name: "Medium date + weekday",
+              src: "toLocaleDateString",
+              options: { weekday: "short", year: "numeric", month: "short", day: "numeric" },
+            },
+            {
+              name: "Numeric date",
+              src: "toLocaleDateString",
+              options: { day: "numeric", month: "numeric", year: "numeric", hour12: false },
+            },
+          ],
+        },
+        {
+          title: "Time formats",
+          formats: [
+            {
+              name: "Time (2-digit)",
+              src: "toLocaleTimeString",
+              options: { hour: "2-digit", minute: "2-digit" },
+            },
+            {
+              name: "Time (24-hour)",
+              src: "toLocaleTimeString",
+              options: { hour: "numeric", minute: "numeric", hour12: false },
+            },
+          ],
+        },
+        {
+          title: "Date + time formats",
+          formats: [
+            {
+              name: "Full date & time",
+              src: "toLocaleDateString",
+              options: {
+                weekday: "long", month: "short", day: "numeric",
+                hour: "numeric", minute: "numeric", year: "numeric", hour12: false,
+              },
+            },
+            {
+              name: "Weekday & time",
+              src: "toLocaleDateString",
+              options: { weekday: "long", day: "numeric", hour: "numeric", minute: "numeric", hour12: false },
+            },
+          ],
+        },
+      ];
+
+      // ---- Common date-fns token patterns (reference only) ----
+      const DATEFNS_PATTERNS = [
+        { pattern: "yyyy-MM-dd", use: "ISO date (storage / API)" },
+        { pattern: "HH:mm", use: "24-hour time" },
+        { pattern: "d MMM", use: '"5 Jan" — compact label' },
+        { pattern: "d MMM yyyy", use: '"5 Jan 2025"' },
+        { pattern: "MMM yyyy", use: '"Jan 2025"' },
+        { pattern: "EEEE d MMM yyyy", use: '"Wednesday 5 Jan 2025"' },
+        { pattern: "MMMM d yyyy, HH:mm", use: '"January 5 2025, 14:00"' },
+      ];
+
+      const DEFAULT_SAMPLE = new Date(2025, 0, 5, 14, 7, 0); // Sun 5 Jan 2025, 14:07
+
+      const contentEl = document.getElementById("content");
+      const input = document.getElementById("sample-date");
+
+      function toLocalInputValue(d) {
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function optionsToString(opts) {
+        return (
+          "{ " +
+          Object.entries(opts)
+            .map(([k, v]) => `${k}: ${typeof v === "string" ? `"${v}"` : v}`)
+            .join(", ") +
+          " }"
+        );
+      }
+
+      // ---- Format constructor ----
+      // Each field maps to a valid Intl.DateTimeFormat option with its allowed values.
+      const BUILDER_FIELDS = [
+        { key: "weekday", values: ["long", "short", "narrow"], default: "" },
+        { key: "year", values: ["numeric", "2-digit"], default: "numeric" },
+        { key: "month", values: ["numeric", "2-digit", "long", "short", "narrow"], default: "short" },
+        { key: "day", values: ["numeric", "2-digit"], default: "numeric" },
+        { key: "hour", values: ["numeric", "2-digit"], default: "" },
+        { key: "minute", values: ["numeric", "2-digit"], default: "" },
+        { key: "second", values: ["numeric", "2-digit"], default: "" },
+        { key: "dayPeriod", values: ["narrow", "short", "long"], default: "" },
+        { key: "timeZoneName", values: ["short", "long", "shortOffset", "longOffset"], default: "" },
+        // hour12 is a boolean-ish toggle, handled with its own option set below
+        { key: "hour12", values: ["false (24h)", "true (12h)"], default: "", isHourCycle: true },
+      ];
+
+      function getBuilderOptions() {
+        const opts = {};
+        for (const field of BUILDER_FIELDS) {
+          const el = document.getElementById(`bf-${field.key}`);
+          if (!el || !el.value) continue;
+          if (field.isHourCycle) {
+            opts.hour12 = el.value.startsWith("true");
+          } else {
+            opts[field.key] = el.value;
+          }
+        }
+        return opts;
+      }
+
+      function renderBuilderGrid() {
+        const grid = document.getElementById("builder-grid");
+        grid.innerHTML = BUILDER_FIELDS.map((field) => {
+          const options = [`<option value="">— none —</option>`]
+            .concat(field.values.map((v) => `<option value="${v}">${v}</option>`))
+            .join("");
+          return `<div class="builder-field">
+            <label for="bf-${field.key}">${field.key}</label>
+            <select id="bf-${field.key}">${options}</select>
+          </div>`;
+        }).join("");
+        // apply defaults
+        for (const field of BUILDER_FIELDS) {
+          if (field.default) document.getElementById(`bf-${field.key}`).value = field.default;
+        }
+        grid.addEventListener("change", renderBuilderPreview);
+      }
+
+      function renderBuilderPreview() {
+        const date = input.value ? new Date(input.value) : DEFAULT_SAMPLE;
+        const opts = getBuilderOptions();
+        const codeEl = document.getElementById("builder-options");
+        const previewEl = document.getElementById("builder-preview");
+
+        codeEl.textContent =
+          Object.keys(opts).length === 0
+            ? "{ /* pick at least one option */ }"
+            : optionsToString(opts);
+
+        previewEl.innerHTML = LOCALES.map((loc) => {
+          let sample;
+          try {
+            sample =
+              Object.keys(opts).length === 0
+                ? "—"
+                : new Intl.DateTimeFormat(loc.code, opts).format(date);
+          } catch (e) {
+            sample = "⚠ invalid combination";
+          }
+          return `<tr><td class="locale-head" style="white-space:nowrap">${loc.code}${
+            loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : ""
+          }<small>${loc.label}</small></td><td class="sample">${sample}</td></tr>`;
+        }).join("");
+      }
+
+      function render() {
+        const date = input.value ? new Date(input.value) : DEFAULT_SAMPLE;
+        renderBuilderPreview();
+        let html = "";
+
+        for (const group of GROUPS) {
+          html += `<div class="group-title">${group.title}</div>`;
+          html += "<table><thead><tr>";
+          html += `<th class="col-format">Format</th>`;
+          for (const loc of LOCALES) {
+            html += `<th class="locale-head">${loc.code}${loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : ""}<small>${loc.label}</small></th>`;
+          }
+          html += "</tr></thead><tbody>";
+
+          for (const fmt of group.formats) {
+            html += "<tr>";
+            html += `<td class="col-format"><div class="fmt-name">${fmt.name}</div><div class="fmt-src">${fmt.src}</div><div class="fmt-opts">${optionsToString(fmt.options)}</div></td>`;
+            for (const loc of LOCALES) {
+              let sample;
+              try {
+                sample = new Intl.DateTimeFormat(loc.code, fmt.options).format(date);
+              } catch (e) {
+                sample = "—";
+              }
+              html += `<td class="sample">${sample}</td>`;
+            }
+            html += "</tr>";
+          }
+          html += "</tbody></table>";
+        }
+
+        // date-fns reference table
+        html += `<div class="group-title">date-fns token patterns (reference — token-based, locale-aware)</div>`;
+        html += "<table><thead><tr><th class='col-format'>Pattern</th><th>Usage</th></tr></thead><tbody>";
+        for (const p of DATEFNS_PATTERNS) {
+          html += `<tr><td class="col-format"><span class="sample" style="color:var(--code)">${p.pattern}</span></td><td>${p.use}</td></tr>`;
+        }
+        html += "</tbody></table>";
+
+        contentEl.innerHTML = html;
+      }
+
+      renderBuilderGrid();
+
+      document.getElementById("copy-btn").addEventListener("click", (e) => {
+        const text = document.getElementById("builder-options").textContent;
+        navigator.clipboard?.writeText(text).then(() => {
+          const btn = e.target;
+          const prev = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = prev), 1200);
+        });
+      });
+
+      input.value = toLocalInputValue(DEFAULT_SAMPLE);
+      input.addEventListener("input", render);
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        input.value = toLocalInputValue(DEFAULT_SAMPLE);
+        render();
+      });
+      document.getElementById("now-btn").addEventListener("click", () => {
+        input.value = toLocalInputValue(new Date());
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
