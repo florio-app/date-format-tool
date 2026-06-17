@@ -192,6 +192,7 @@
         letter-spacing: 0;
       }
       .builder-code-head button:hover { border-color: var(--accent); }
+      .builder-code-actions { display: flex; gap: 6px; }
       #builder-options {
         margin: 0;
         padding: 12px;
@@ -235,7 +236,10 @@
           <div class="builder-code">
             <div class="builder-code-head">
               <span>Options object</span>
-              <button id="copy-btn" type="button">Copy</button>
+              <span class="builder-code-actions">
+                <button id="copy-btn" type="button">Copy</button>
+                <button id="copy-link-btn" type="button" title="Copy a shareable link that restores this exact format">Copy link</button>
+              </span>
             </div>
             <pre id="builder-options"></pre>
           </div>
@@ -395,6 +399,53 @@
         return opts;
       }
 
+      // Build URL query params representing the current constructor state (+ sample date).
+      function buildShareParams() {
+        const params = new URLSearchParams();
+        for (const field of BUILDER_FIELDS) {
+          const el = document.getElementById(`bf-${field.key}`);
+          if (!el || !el.value) continue;
+          if (field.isHourCycle) {
+            params.set("hour12", el.value.startsWith("true") ? "true" : "false");
+          } else {
+            params.set(field.key, el.value);
+          }
+        }
+        if (input.value) params.set("date", input.value);
+        return params;
+      }
+
+      function buildShareUrl() {
+        const params = buildShareParams().toString();
+        return location.origin + location.pathname + (params ? `#${params}` : "");
+      }
+
+      // Keep the address bar in sync so the page can be bookmarked / shared at any point.
+      function updateUrlHash() {
+        const params = buildShareParams().toString();
+        history.replaceState(null, "", params ? `#${params}` : location.pathname);
+      }
+
+      // Restore constructor state + sample date from the URL hash on load.
+      function applyStateFromUrl() {
+        if (!location.hash) return;
+        const params = new URLSearchParams(location.hash.slice(1));
+        for (const field of BUILDER_FIELDS) {
+          const el = document.getElementById(`bf-${field.key}`);
+          if (!el) continue;
+          if (field.isHourCycle) {
+            if (params.has("hour12")) {
+              el.value = params.get("hour12") === "true" ? "true (12h)" : "false (24h)";
+            }
+          } else if (params.has(field.key)) {
+            const val = params.get(field.key);
+            el.value = field.values.includes(val) ? val : "";
+          }
+        }
+        const date = params.get("date");
+        if (date) input.value = date;
+      }
+
       function renderBuilderGrid() {
         const grid = document.getElementById("builder-grid");
         grid.innerHTML = BUILDER_FIELDS.map((field) => {
@@ -438,6 +489,7 @@
             loc.isDefault ? '<span class="default-badge">DEFAULT</span>' : ""
           }<small>${loc.label}</small></td><td class="sample">${sample}</td></tr>`;
         }).join("");
+        updateUrlHash();
       }
 
       function render() {
@@ -494,6 +546,21 @@
         });
       });
 
+      document.getElementById("copy-link-btn").addEventListener("click", (e) => {
+        const url = buildShareUrl();
+        const btn = e.target;
+        const prev = btn.textContent;
+        const ok = () => {
+          btn.textContent = "Link copied!";
+          setTimeout(() => (btn.textContent = prev), 1400);
+        };
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(url).then(ok).catch(() => window.prompt("Copy this link:", url));
+        } else {
+          window.prompt("Copy this link:", url);
+        }
+      });
+
       input.value = toLocalInputValue(DEFAULT_SAMPLE);
       input.addEventListener("input", render);
       document.getElementById("reset-btn").addEventListener("click", () => {
@@ -504,6 +571,8 @@
         input.value = toLocalInputValue(new Date());
         render();
       });
+
+      applyStateFromUrl();
       render();
     </script>
   </body>

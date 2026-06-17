@@ -10,8 +10,9 @@ Built for designers and developers to compare formats side by side and to compos
 
 - **Format gallery** — a curated set of common date, time, and date+time formats, each rendered live for every supported locale.
 - **Format constructor** — pick `Intl.DateTimeFormat` options from dropdowns (`weekday`, `year`, `month`, `day`, `hour`, `minute`, `second`, `dayPeriod`, `timeZoneName`, `hour12`) and get:
-  - a live preview across all locales, and
-  - a copyable options object ready to paste into code.
+  - a live preview across all locales,
+  - a copyable options object ready to paste into code, and
+  - a **shareable deep link** (the "Copy link" button) that encodes the selected options and sample date in the URL, so designers can send a format to developers and testers and have it open pre-configured.
 - **Adjustable sample moment** — change the reference date/time, reset to default, or use "now".
 - **date-fns reference** — common [date-fns](https://date-fns.org/) token patterns listed for reference.
 
